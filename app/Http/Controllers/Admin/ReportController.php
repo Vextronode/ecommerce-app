@@ -7,11 +7,13 @@ use App\Models\Category;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Store;
+use App\Services\SimpleXlsxExporter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -122,9 +124,9 @@ class ReportController extends Controller
     }
 
     /**
-     * Export the filtered best selling products report as CSV with UTF-8 BOM.
+     * Export the filtered best selling products report as Excel (.xlsx) or CSV (.csv).
      */
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, SimpleXlsxExporter $exporter): BinaryFileResponse|StreamedResponse
     {
         $search = trim((string) $request->input('search', ''));
         $period = $request->input('period', 'all');
@@ -132,70 +134,135 @@ class ReportController extends Controller
         $categoryId = $request->input('category_id');
         $rawSortBy = $request->input('sort_by', 'sales');
         $sortBy = in_array($rawSortBy, ['sales', 'revenue', 'name'], true) ? $rawSortBy : 'sales';
+        $format = strtolower((string) $request->input('format', 'xlsx')) === 'csv' ? 'csv' : 'xlsx';
 
         [$startDate, $endDate] = $this->resolveDateRange($period, $request->input('start_date'), $request->input('end_date'));
 
-        $query = $this->buildBestSellingQuery($startDate, $endDate, $search, $storeId, $categoryId, $sortBy);
+        $products = $this->buildBestSellingQuery($startDate, $endDate, $search, $storeId, $categoryId, $sortBy)->get();
 
-        $filename = 'Laporan-Produk-Unggulan-Terlaris-'.now()->format('Ymd-His').'.csv';
+        $columns = [
+            ['header' => 'Rank', 'align' => 'center', 'type' => 'int', 'min_width' => 8],
+            ['header' => 'Nama Produk Unggulan', 'align' => 'left', 'type' => 'string', 'min_width' => 28],
+            ['header' => 'Kategori', 'align' => 'left', 'type' => 'string', 'min_width' => 16],
+            ['header' => 'Toko / Merchant', 'align' => 'left', 'type' => 'string', 'min_width' => 22],
+            ['header' => 'Username Toko', 'align' => 'left', 'type' => 'string', 'min_width' => 24],
+            ['header' => 'Harga Satuan (Rp)', 'align' => 'right', 'type' => 'currency', 'min_width' => 18],
+            ['header' => 'Stok Tersedia', 'align' => 'right', 'type' => 'int', 'min_width' => 15, 'total' => true],
+            ['header' => 'Total Terjual (Qty)', 'align' => 'right', 'type' => 'int', 'min_width' => 19, 'total' => true],
+            ['header' => 'Total Pendapatan (Rp)', 'align' => 'right', 'type' => 'currency', 'min_width' => 22, 'total' => true],
+        ];
 
-        // muat sekali di luar closure supaya query tidak jalan dua kali saat stream
-        $products = $query->get();
+        $rows = [];
+        foreach ($products as $index => $product) {
+            $rows[] = [
+                $index + 1,
+                $product->name,
+                $product->category?->name ?? 'Umum',
+                $product->store?->name ?? '-',
+                $product->store?->slug ? 'toko/'.$product->store->slug : '-',
+                (int) $product->price,
+                (int) $product->stock,
+                (int) $product->total_sales,
+                (float) $product->total_revenue,
+            ];
+        }
 
-        return response()->streamDownload(function () use ($products) {
-            $handle = fopen('php://output', 'w');
-            // Write UTF-8 BOM for Excel compatibility
-            fwrite($handle, "\xEF\xBB\xBF");
+        $baseName = 'Laporan-Produk-Unggulan-Terlaris-'.now()->format('Ymd-His');
 
-            // CSV Header
-            fputcsv($handle, [
-                'Rank',
-                'Nama Produk Unggulan',
-                'Kategori',
-                'Toko / Merchant',
-                'Username Toko',
-                'Harga Satuan (Rp)',
-                'Stok Tersedia',
-                'Total Terjual (Qty)',
-                'Total Pendapatan (Rp)',
+        if ($format === 'csv') {
+            $filename = "{$baseName}.csv";
+            $headers = array_column($columns, 'header');
+
+            return response()->streamDownload(function () use ($headers, $rows) {
+                $handle = fopen('php://output', 'w');
+                fwrite($handle, "\xEF\xBB\xBF");
+                // Use semicolon delimiter so Indonesian-locale Excel and WPS split columns cleanly
+                fputcsv($handle, $headers, ';');
+
+                $totalStock = 0;
+                $totalSales = 0;
+                $totalRevenue = 0.0;
+
+                foreach ($rows as $row) {
+                    $totalStock += (int) $row[6];
+                    $totalSales += (int) $row[7];
+                    $totalRevenue += (float) $row[8];
+
+                    fputcsv($handle, array_map(function ($cell) {
+                        if (is_int($cell) || is_float($cell)) {
+                            return $cell;
+                        }
+
+                        $str = (string) ($cell ?? '');
+                        $trimmed = ltrim($str, " \t\r\n");
+                        if ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@'], true)) {
+                            return "'".$str;
+                        }
+                        if ($str !== '' && in_array($str[0], ["\t", "\r", "\n"], true)) {
+                            return "'".$str;
+                        }
+
+                        return $str;
+                    }, $row), ';');
+                }
+
+                if (! empty($rows)) {
+                    fputcsv($handle, [
+                        '',
+                        'TOTAL KESELURUHAN',
+                        '',
+                        '',
+                        '',
+                        '',
+                        $totalStock,
+                        $totalSales,
+                        $totalRevenue,
+                    ], ';');
+                }
+
+                fclose($handle);
+            }, $filename, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
             ]);
+        }
 
-            $sanitizeCsvCell = function (?string $val): string {
-                $str = (string) ($val ?? '');
-                $trimmed = ltrim($str, " \t\r\n");
-                if ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@'], true)) {
-                    return "'".$str;
-                }
-                if ($str !== '' && in_array($str[0], ["\t", "\r", "\n"], true)) {
-                    return "'".$str;
-                }
+        $periodLabel = match ($period) {
+            'today' => 'Hari Ini',
+            '7days' => '7 Hari Terakhir',
+            '30days' => '30 Hari Terakhir',
+            'this_month' => 'Bulan Ini',
+            'custom' => ($startDate && $endDate)
+                ? $startDate->format('d M Y').' - '.$endDate->format('d M Y')
+                : 'Rentang Kustom',
+            default => 'Semua Waktu',
+        };
+        $sortLabel = match ($sortBy) {
+            'revenue' => 'Pendapatan Tertinggi',
+            'name' => 'Nama Produk (A-Z)',
+            default => 'Penjualan Terbanyak',
+        };
+        $subtitle = sprintf(
+            'Periode: %s  |  Urutan: %s  |  Dicetak: %s WIB',
+            $periodLabel,
+            $sortLabel,
+            now()->timezone('Asia/Jakarta')->format('d M Y, H:i')
+        );
 
-                return $str;
-            };
+        $filePath = $exporter->createWorkbook(
+            'Produk Terlaris',
+            'LAPORAN PRODUK UNGGULAN TERLARIS - CIBENDAMART',
+            $subtitle,
+            $columns,
+            $rows,
+            'Tidak ada data produk unggulan untuk filter yang dipilih.'
+        );
 
-            $rank = 0;
-            // dataset export = produk teratas per toko (bounded & kecil), jadi muat sekali
-            // dengan eager load terjaga supaya urutan sortir tetap dan tidak N+1.
-            foreach ($products as $product) {
-                $rank++;
-                fputcsv($handle, [
-                    $rank,
-                    $sanitizeCsvCell($product->name),
-                    $sanitizeCsvCell($product->category?->name ?? 'Umum'),
-                    $sanitizeCsvCell($product->store?->name ?? '-'),
-                    $sanitizeCsvCell($product->store?->slug ? 'toko/'.$product->store->slug : '-'),
-                    (int) $product->price,
-                    (int) $product->stock,
-                    (int) $product->total_sales,
-                    (float) $product->total_revenue,
-                ]);
-            }
+        $filename = "{$baseName}.xlsx";
 
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return response()->download($filePath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     /**

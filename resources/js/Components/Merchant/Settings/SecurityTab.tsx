@@ -50,7 +50,7 @@ export default function SecurityTab({
     const {
         data: passData,
         setData: setPassData,
-        put: putPassword,
+        post: postPassword,
         reset: resetPassword,
         processing: passProcessing,
         errors: passErrors,
@@ -74,7 +74,7 @@ export default function SecurityTab({
 
     const handleUpdatePassword = (e: React.FormEvent) => {
         e.preventDefault();
-        putPassword(route("password.update"), {
+        postPassword(route("password.update"), {
             preserveScroll: true,
             onSuccess: () => {
                 resetPassword();
@@ -168,6 +168,7 @@ export default function SecurityTab({
                                     }
                                     placeholder="••••••••"
                                     autoComplete="current-password"
+                                    maxLength={32}
                                     className={`${inputClass} pr-10`}
                                 />
                                 <button
@@ -213,6 +214,7 @@ export default function SecurityTab({
                                     }
                                     placeholder="••••••••"
                                     autoComplete="new-password"
+                                    maxLength={32}
                                     className={`${inputClass} pr-10`}
                                 />
                                 <button
@@ -260,6 +262,7 @@ export default function SecurityTab({
                                     }
                                     placeholder="••••••••"
                                     autoComplete="new-password"
+                                    maxLength={32}
                                     className={`${inputClass} pr-10`}
                                 />
                                 <button

@@ -70,7 +70,7 @@ export default function NotificationSettings({
         const updated = { ...data, [key]: newValue };
         setData(updated);
 
-        router.put(
+        router.post(
             route("profile.notifications.update"),
             updated,
             {
@@ -80,6 +80,7 @@ export default function NotificationSettings({
                     toast.success("Preferensi notifikasi disimpan.");
                 },
                 onError: () => {
+                    setData(data);
                     toast.error("Gagal menyimpan preferensi notifikasi.");
                 },
             }

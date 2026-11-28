@@ -34,7 +34,7 @@ export default function NotificationTab({
         setNotifState(nextState);
         setIsSaving(true);
 
-        router.put(
+        router.post(
             route("merchant.settings.notifications.update"),
             nextState,
             {

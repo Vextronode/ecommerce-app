@@ -98,7 +98,7 @@ export default function ReviewImageUploader({
                             type="file"
                             className="hidden"
                             multiple
-                            accept="image/*,video/mp4,video/quicktime"
+                            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
                             onChange={handleImageChange}
                         />
                     </label>

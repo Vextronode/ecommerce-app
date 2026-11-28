@@ -255,7 +255,7 @@ class MerchantController extends Controller
             'username' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9_\-\.]+$/', 'min:3', 'max:50'],
             'email' => ['required', 'string', 'email:rfc', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'regex:/^(\+62|62|08)[0-9]{7,13}$/'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:32'],
             'business_ref' => ['nullable', 'uuid', 'exists:seller_applications,business_ref'],
             'manual_creation_reason' => ['required_without:business_ref', 'nullable', 'string', 'min:5', 'max:500'],
         ], [
@@ -428,7 +428,7 @@ class MerchantController extends Controller
             'nik' => ['nullable', 'string', 'size:16', 'regex:/^[0-9]{16}$/', Rule::unique('users')->ignore($user->id)],
             'email' => ['required', 'string', 'email', 'max:150', Rule::unique('users')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:25'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', 'min:8', 'max:32'],
             'store_name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
             'subdistrict' => ['nullable', 'string', 'max:100'],

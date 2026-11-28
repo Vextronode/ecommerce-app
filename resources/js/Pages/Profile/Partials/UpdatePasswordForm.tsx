@@ -15,7 +15,7 @@ export default function UpdatePasswordForm({
         data,
         setData,
         errors,
-        put,
+        post,
         reset,
         processing,
         recentlySuccessful,
@@ -28,7 +28,7 @@ export default function UpdatePasswordForm({
     const updatePassword = (e: React.FormEvent) => {
         e.preventDefault();
 
-        put(route("password.update"), {
+        post(route("password.update"), {
             preserveScroll: true,
             onSuccess: () => {
                 reset();
@@ -72,6 +72,7 @@ export default function UpdatePasswordForm({
                         type="password"
                         placeholder="••••••••"
                         autoComplete="current-password"
+                        maxLength={32}
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 bg-slate-50/50 text-sm font-medium text-gray-900 transition"
                     />
                     {errors.current_password && (
@@ -91,6 +92,7 @@ export default function UpdatePasswordForm({
                         type="password"
                         placeholder="••••••••"
                         autoComplete="new-password"
+                        maxLength={32}
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 bg-slate-50/50 text-sm font-medium text-gray-900 transition"
                     />
                     {errors.password && (
@@ -109,6 +111,7 @@ export default function UpdatePasswordForm({
                         type="password"
                         placeholder="••••••••"
                         autoComplete="new-password"
+                        maxLength={32}
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 bg-slate-50/50 text-sm font-medium text-gray-900 transition"
                     />
                     {errors.password_confirmation && (

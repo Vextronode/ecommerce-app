@@ -75,10 +75,17 @@ export default function BankAccountCard({ store }: BankAccountCardProps) {
                         <input 
                             aria-label="Nomor Rekening" 
                             id="field_bank_number"
-                            type="text"
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={30}
                             placeholder="Contoh: 1234567890"
                             value={data.bank_account_number}
-                            onChange={(e) => setData("bank_account_number", e.target.value)}
+                            onChange={(e) =>
+                                setData(
+                                    "bank_account_number",
+                                    e.target.value.replace(/\D/g, "").slice(0, 30),
+                                )
+                            }
                             className="w-full px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white focus:border-brand-orange focus:ring-1 focus:ring-brand-orange text-xs font-mono font-bold text-gray-900 transition"
                         />
                         {errors.bank_account_number && (

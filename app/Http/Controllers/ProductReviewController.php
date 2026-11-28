@@ -88,7 +88,7 @@ class ProductReviewController extends Controller
                 'nullable',
                 'file',
                 'mimes:jpeg,png,jpg,webp,mp4,mov',
-                'mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/quicktime',
+                'mimetypes:image/jpeg,image/jpg,image/png,image/webp,video/mp4,video/quicktime',
                 'max:5120',
             ],
         ]);
@@ -109,10 +109,10 @@ class ProductReviewController extends Controller
                     ]);
                 }
 
-                // Foto maksimal 2MB (2048 KB)
-                if ($isImage && $file->getSize() > 2048 * 1024) {
+                // Foto maksimal 5MB (5120 KB), selaras dengan batas upload di frontend
+                if ($isImage && $file->getSize() > 5120 * 1024) {
                     throw ValidationException::withMessages([
-                        'images' => "Ukuran foto '{$file->getClientOriginalName()}' melebihi batas maksimal 2MB.",
+                        'images' => "Ukuran foto '{$file->getClientOriginalName()}' melebihi batas maksimal 5MB.",
                     ]);
                 }
 

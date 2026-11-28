@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        // Batasi panjang maksimal password (32 karakter) secara global
+        Password::defaults(function () {
+            return Password::min(8)->max(32);
+        });
 
         // Force HTTPS saat di production (behind Cloudflare Tunnel)
         // Cloudflare handle HTTPS di luar, Laravel perlu tau ini biar semua URL-nya benar

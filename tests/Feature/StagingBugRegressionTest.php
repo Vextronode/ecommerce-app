@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use ZipArchive;
 
 class StagingBugRegressionTest extends TestCase
 {
@@ -182,6 +183,36 @@ class StagingBugRegressionTest extends TestCase
             ->assertRedirect(url('/pedagang/settings'));
     }
 
+    public function test_merchant_can_successfully_change_password_from_settings_without_referer(): void
+    {
+        $merchant = User::factory()->create([
+            'role' => 'pedagang',
+            'password' => Hash::make('PasswordLama123!'),
+            'is_password_changed' => true,
+        ]);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Ganti Sandi',
+            'slug' => 'toko-ganti-sandi-'.Str::random(5),
+        ]);
+        $store->forceFill(['sid_status' => 'verified'])->save();
+
+        $this->actingAs($merchant)
+            ->get('/pedagang/settings', $this->inertiaHeaders())
+            ->assertOk();
+
+        $response = $this->actingAs($merchant)
+            ->put('/password', [
+                'current_password' => 'PasswordLama123!',
+                'password' => 'PasswordBaru123!',
+                'password_confirmation' => 'PasswordBaru123!',
+            ], $this->inertiaHeaders());
+
+        $response->assertRedirect(url('/pedagang/settings'));
+        $response->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('PasswordBaru123!', $merchant->fresh()->password));
+    }
+
     public function test_admin_settings_update_succeeds_even_when_reverb_broadcast_fails(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -223,5 +254,234 @@ class StagingBugRegressionTest extends TestCase
             ->component('Error')
             ->where('status', 405)
         );
+    }
+
+    public function test_chat_notification_redirect_goes_to_dashboard_with_open_chat_instead_of_500(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($user)
+            ->get('/chat?room=42')
+            ->assertRedirect(route('dashboard', ['open_chat' => '42']));
+
+        $this->actingAs($user)
+            ->get('/chat')
+            ->assertRedirect(route('dashboard', ['open_chat' => '1']));
+    }
+
+    public function test_merchant_can_update_bank_account_without_referer_and_without_405(): void
+    {
+        $merchant = User::factory()->create([
+            'role' => 'pedagang',
+            'password' => Hash::make('Password123!'),
+            'is_password_changed' => true,
+        ]);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Bank Test',
+            'slug' => 'toko-bank-test-'.Str::random(5),
+        ]);
+        $store->forceFill(['sid_status' => 'verified'])->save();
+
+        $this->actingAs($merchant)
+            ->get('/pedagang/withdrawals', $this->inertiaHeaders())
+            ->assertOk();
+
+        $response = $this->actingAs($merchant)
+            ->post('/pedagang/withdrawals/bank', [
+                'bank_name' => 'bca',
+                'bank_account_number' => '1234567890',
+                'bank_account_holder' => 'Budi Santoso',
+                'password' => 'Password123!',
+            ], $this->inertiaHeaders());
+
+        $response->assertRedirect(url('/pedagang/withdrawals'));
+        $response->assertSessionHasNoErrors();
+        $this->assertEquals('1234567890', $store->fresh()->bank_account_number);
+    }
+
+    public function test_buyer_can_toggle_notifications_without_referer_and_without_405(): void
+    {
+        $buyer = User::factory()->create([
+            'role' => 'user',
+            'notification_settings' => [
+                'menunggu_pembayaran' => true,
+                'menunggu_konfirmasi' => true,
+                'pesanan_diproses' => true,
+                'pesanan_dikirim' => true,
+                'pesanan_selesai' => true,
+                'pengingat' => true,
+            ],
+        ]);
+
+        $this->actingAs($buyer)
+            ->get('/profile?tab=notifikasi', $this->inertiaHeaders())
+            ->assertOk();
+
+        $response = $this->actingAs($buyer)
+            ->post('/profile/notifications', [
+                'menunggu_pembayaran' => true,
+                'menunggu_konfirmasi' => true,
+                'pesanan_diproses' => false,
+                'pesanan_dikirim' => true,
+                'pesanan_selesai' => true,
+                'pengingat' => true,
+            ], $this->inertiaHeaders());
+
+        $response->assertRedirect(url('/profile?tab=notifikasi'));
+        $response->assertSessionHasNoErrors();
+        $this->assertFalse($buyer->fresh()->notification_settings['pesanan_diproses']);
+    }
+
+    public function test_admin_report_export_returns_valid_styled_xlsx_with_separated_columns(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_password_changed' => true,
+        ]);
+        $merchant = User::factory()->create(['role' => 'pedagang']);
+        $buyer = User::factory()->create(['role' => 'user']);
+        $category = Category::create([
+            'name' => 'Seafood',
+            'slug' => 'seafood-'.Str::random(5),
+        ]);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Asin Bu Siti',
+            'slug' => 'toko-asin-bu-siti-'.Str::random(5),
+        ]);
+        $product = Product::create([
+            'store_id' => $store->id,
+            'category_id' => $category->id,
+            'name' => 'Ikan Asin Kecil Asli',
+            'slug' => 'ikan-asin-kecil-asli-'.Str::random(5),
+            'price' => 25000,
+            'stock' => 1000,
+            'is_active' => true,
+        ]);
+        $order = Order::create([
+            'store_id' => $store->id,
+            'user_id' => $buyer->id,
+            'invoice_number' => 'INV-XLSX-'.Str::random(6),
+            'customer_name' => 'Pembeli Uji',
+            'customer_phone' => '081234567890',
+            'shipping_address' => 'Pangandaran',
+            'delivery_method' => 'local_delivery',
+            'subtotal' => 50000,
+            'shipping_cost' => 0,
+            'total_amount' => 50000,
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'shipping_status' => 'delivered',
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'price' => 25000,
+            'quantity' => 2,
+            'subtotal' => 50000,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.reports.export'));
+
+        $response->assertOk();
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            (string) $response->headers->get('content-type')
+        );
+        $this->assertStringContainsString('.xlsx', (string) $response->headers->get('content-disposition'));
+
+        $file = $response->getFile();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()) === true);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $stylesXml = $zip->getFromName('xl/styles.xml');
+        $zip->close();
+
+        $this->assertIsString($sheetXml);
+        $this->assertIsString($stylesXml);
+        $this->assertNotFalse(simplexml_load_string($sheetXml));
+        $this->assertNotFalse(simplexml_load_string($stylesXml));
+        $this->assertStringContainsString('Ikan Asin Kecil Asli', $sheetXml);
+        $this->assertStringContainsString('r="A5"', $sheetXml);
+        $this->assertStringContainsString('r="B5"', $sheetXml);
+        $this->assertStringContainsString('r="I5"', $sheetXml);
+        $this->assertStringContainsString('SUM(I5:I5)', $sheetXml);
+
+        // CSV format remains available when explicitly requested via ?format=csv
+        $csvResponse = $this->actingAs($admin)->get(route('admin.reports.export', ['format' => 'csv']));
+        $csvResponse->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csvResponse->headers->get('content-type'));
+        $this->assertStringContainsString('.csv', (string) $csvResponse->headers->get('content-disposition'));
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('Rank;"Nama Produk Unggulan";Kategori', $csvContent);
+        $this->assertStringContainsString('Ikan Asin Kecil Asli', $csvContent);
+        $this->assertStringContainsString('TOTAL KESELURUHAN', $csvContent);
+    }
+
+    public function test_buyer_can_submit_star_only_product_review_without_comment_or_images(): void
+    {
+        $merchant = User::factory()->create(['role' => 'pedagang']);
+        $buyer = User::factory()->create(['role' => 'user']);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Ulasan',
+            'slug' => 'toko-ulasan-'.Str::random(5),
+        ]);
+        $category = Category::create([
+            'name' => 'Umum',
+            'slug' => 'umum-'.Str::random(5),
+        ]);
+        $product = Product::create([
+            'store_id' => $store->id,
+            'category_id' => $category->id,
+            'name' => 'Produk Uji Ulasan',
+            'slug' => 'produk-uji-ulasan-'.Str::random(5),
+            'price' => 15000,
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+        $order = Order::create([
+            'store_id' => $store->id,
+            'user_id' => $buyer->id,
+            'invoice_number' => 'INV-REV-'.Str::random(6),
+            'customer_name' => 'Pembeli',
+            'customer_phone' => '081234567890',
+            'shipping_address' => 'Pangandaran',
+            'delivery_method' => 'local_delivery',
+            'subtotal' => 15000,
+            'shipping_cost' => 0,
+            'total_amount' => 15000,
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'shipping_status' => 'delivered',
+        ]);
+        $orderItem = OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'price' => 15000,
+            'quantity' => 1,
+            'subtotal' => 15000,
+        ]);
+
+        $response = $this->actingAs($buyer)
+            ->post(route('history.rating.store', $orderItem->id), [
+                'rating' => 5,
+                'comment' => '',
+                'is_anonymous' => false,
+                'seller_rating' => 5,
+                'shipping_rating' => 5,
+                'courier_rating' => 5,
+            ], $this->inertiaHeaders());
+
+        $response->assertRedirect(route('history.index', ['status' => 'rating']));
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('product_reviews', [
+            'order_item_id' => $orderItem->id,
+            'user_id' => $buyer->id,
+            'rating' => 5,
+        ]);
     }
 }

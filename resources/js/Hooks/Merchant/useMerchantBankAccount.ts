@@ -18,8 +18,8 @@ export function useMerchantBankAccount({ store }: UseMerchantBankAccountOptions)
         !store.bank_name || !store.bank_account_number || !store.bank_account_holder,
     );
 
-    const { data, setData, put, processing, errors, reset } = useForm({
-        bank_name: store.bank_name || "bca",
+    const { data, setData, post, processing, errors, reset } = useForm({
+        bank_name: (store.bank_name || "bca").toLowerCase(),
         bank_account_number: store.bank_account_number || "",
         bank_account_holder: store.bank_account_holder || "",
         password: "",
@@ -27,15 +27,20 @@ export function useMerchantBankAccount({ store }: UseMerchantBankAccountOptions)
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        put(route("merchant.withdrawals.update-bank"), {
+        post(route("merchant.withdrawals.update-bank"), {
             preserveScroll: true,
             onSuccess: () => {
                 toast.success("Informasi rekening bank berhasil diperbarui!");
                 reset("password");
                 setIsEditing(false);
             },
-            onError: () => {
-                toast.error("Gagal menyimpan rekening bank. Periksa inputan kamu.");
+            onError: (errs) => {
+                const firstErr = Object.values(errs)[0];
+                toast.error(
+                    typeof firstErr === "string"
+                        ? firstErr
+                        : "Gagal menyimpan rekening bank. Periksa inputan kamu.",
+                );
             },
         });
     };

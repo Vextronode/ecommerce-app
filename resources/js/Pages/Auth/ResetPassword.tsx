@@ -59,6 +59,7 @@ export default function ResetPassword({
                         value={data.password}
                         className="mt-1 block w-full"
                         autoComplete="new-password"
+                        maxLength={32}
                         isFocused={true}
                         onChange={(e) => setData('password', e.target.value)}
                     />
@@ -78,6 +79,7 @@ export default function ResetPassword({
                         value={data.password_confirmation}
                         className="mt-1 block w-full"
                         autoComplete="new-password"
+                        maxLength={32}
                         onChange={(e) =>
                             setData('password_confirmation', e.target.value)
                         }

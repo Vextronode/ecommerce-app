@@ -1,5 +1,6 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
+import { Toaster } from 'react-hot-toast';
 import Navbar from '@/Components/Global/Navbar';
 import StarRating from '@/Components/Global/StarRating';
 import ReviewImageUploader from '@/Components/History/ReviewImageUploader';
@@ -44,8 +45,13 @@ export default function RatingForm({ orderItem }: Props) {
         existingReview: orderItem.existing_review,
     });
 
+    const errorMessages = Object.values(errors).filter(
+        (msg): msg is string => typeof msg === 'string' && msg.length > 0
+    );
+
     return (
         <div className="min-h-screen bg-slate-50">
+            <Toaster position="top-center" reverseOrder={false} containerStyle={{ zIndex: 9999999 }} />
             <Head title={`Nilai Produk - ${orderItem.product_name}`} />
             <Navbar />
 
@@ -128,6 +134,13 @@ export default function RatingForm({ orderItem }: Props) {
                             onChangeShipping={(val) => setData('shipping_rating', val)}
                             onChangeCourier={(val) => setData('courier_rating', val)}
                         />
+                        <InputError message={errors.seller_rating || errors.shipping_rating || errors.courier_rating} />
+
+                        {errorMessages.length > 0 && (
+                            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                {errorMessages[0]}
+                            </div>
+                        )}
 
                         {/* Submit Button */}
                         <div className="pt-4 flex justify-end gap-3">

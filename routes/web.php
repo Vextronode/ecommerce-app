@@ -112,15 +112,15 @@ Route::middleware(['auth', 'role:user,pedagang'])->group(function () {
     Route::post('/profile/address', [ProfileController::class, 'storeAddress'])->middleware('throttle:20,1')->name('profile.address.store');
     Route::put('/profile/address/{id}', [ProfileController::class, 'updateAddress'])->middleware('throttle:20,1')->name('profile.address.update');
     Route::delete('/profile/address/{id}', [ProfileController::class, 'destroyAddress'])->middleware('throttle:20,1')->name('profile.address.destroy');
-    Route::put('/profile/notifications', [ProfileController::class, 'updateNotifications'])->middleware('throttle:20,1')->name('profile.notifications.update');
+    Route::match(['put', 'post'], '/profile/notifications', [ProfileController::class, 'updateNotifications'])->middleware('throttle:20,1')->name('profile.notifications.update');
 
     Route::get('/chat', function (Request $request) {
         $roomId = $request->query('room_id') ?: $request->query('room');
         if ($roomId) {
-            return redirect()->route('home', ['open_chat' => $roomId]);
+            return redirect()->route('dashboard', ['open_chat' => $roomId]);
         }
 
-        return redirect()->route('home', ['open_chat' => '1']);
+        return redirect()->route('dashboard', ['open_chat' => '1']);
     })->name('chat.index');
 
     Route::prefix('chat')->group(function () {
@@ -446,13 +446,13 @@ Route::middleware(['auth', 'verified', 'role:pedagang', CheckMerchantSetup::clas
         Route::post('/settings', [SettingsController::class, 'update'])->name('merchant.settings.update');
         Route::post('/tour/complete', [SettingsController::class, 'completeTour'])->name('merchant.tour.complete');
         Route::post('/tour/reset', [SettingsController::class, 'resetTour'])->name('merchant.tour.reset');
-        Route::put('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('merchant.settings.notifications.update');
+        Route::match(['put', 'post'], '/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('merchant.settings.notifications.update');
         Route::delete('/settings/sessions', [SettingsController::class, 'destroyOtherSessions'])->name('merchant.settings.sessions.destroy');
         Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('merchant.withdrawals.index');
         Route::post('/withdrawals', [WithdrawalController::class, 'store'])
             ->name('merchant.withdrawals.store')
             ->middleware('throttle:withdrawals');
-        Route::put('/withdrawals/bank', [WithdrawalController::class, 'updateBank'])->middleware('throttle:10,1')->name('merchant.withdrawals.update-bank');
+        Route::match(['put', 'post'], '/withdrawals/bank', [WithdrawalController::class, 'updateBank'])->middleware('throttle:10,1')->name('merchant.withdrawals.update-bank');
 
         Route::get('/chat', [MerchantChatController::class, 'index'])->name('merchant.chat.index');
         Route::get('/chat/{room}/messages', [MerchantChatController::class, 'messages'])->middleware('throttle:chat-action')->name('merchant.chat.messages');

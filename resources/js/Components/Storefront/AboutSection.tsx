@@ -18,10 +18,10 @@ export default function AboutSection() {
                             CibendaMart merupakan marketplace lokal yang menghubungkan
                             masyarakat dengan pedagang.
                         </p>
-                        
+
                         {/* The SID Link */}
                         <a
-                            href="https://cibenda.desa.id"
+                            href="https://sid-berdampak.widyatama.ac.id/"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="bg-brand-orange hover:bg-brand-orange-hover text-white font-bold text-sm md:text-base px-10 py-3.5 rounded-full transition-colors shadow-lg shadow-brand-orange/30"

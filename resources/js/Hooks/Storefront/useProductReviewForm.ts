@@ -38,13 +38,16 @@ export function useProductReviewForm({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         post(route("history.rating.store", orderItemId), {
-            forceFormData: true,
+            forceFormData: data.images.length > 0,
             preserveScroll: true,
             onSuccess: () => {
                 toast.success("Ulasan produk berhasil dikirim!");
             },
-            onError: () => {
-                toast.error("Gagal mengirim ulasan. Silakan periksa kembali form.");
+            onError: (errs) => {
+                const firstError = Object.values(errs).find(
+                    (msg): msg is string => typeof msg === "string" && msg.length > 0,
+                );
+                toast.error(firstError || "Gagal mengirim ulasan. Silakan periksa kembali form.");
             },
         });
     };

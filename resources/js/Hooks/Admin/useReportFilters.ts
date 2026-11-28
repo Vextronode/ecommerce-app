@@ -118,8 +118,8 @@ export function useReportFilters(initialFilters: ReportFilterState) {
         });
     }, []);
 
-    // Export CSV with current filters
-    const handleExport = useCallback(() => {
+    // Export Excel (.xlsx) or CSV (.csv) with current filters
+    const handleExport = useCallback((format: "xlsx" | "csv" = "xlsx") => {
         const params = new URLSearchParams();
         if (initialFilters.search) params.append("search", initialFilters.search);
         if (initialFilters.period && initialFilters.period !== "all") params.append("period", initialFilters.period);
@@ -128,10 +128,15 @@ export function useReportFilters(initialFilters: ReportFilterState) {
         if (initialFilters.sort_by) params.append("sort_by", initialFilters.sort_by);
         if (initialFilters.start_date) params.append("start_date", initialFilters.start_date);
         if (initialFilters.end_date) params.append("end_date", initialFilters.end_date);
+        params.append("format", format);
 
         const url = `${route("admin.reports.export")}?${params.toString()}`;
         window.open(url, "_blank", "noopener,noreferrer");
-        toast.success("Mengunduh laporan produk terlaris...");
+        toast.success(
+            format === "csv"
+                ? "Mengunduh laporan CSV (.csv)..."
+                : "Mengunduh laporan Excel (.xlsx)..."
+        );
     }, [initialFilters]);
 
     return {
