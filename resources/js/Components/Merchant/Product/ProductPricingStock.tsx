@@ -21,8 +21,19 @@ export default function ProductPricingStock({
     const type = match && match[2] ? match[2] : "pcs";
 
     const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const newAmount = e.target.value;
-        setData("unit", `${newAmount} ${type}`.trim());
+        const sanitized = e.target.value.replace(/[^0-9.,]/g, "");
+        setData("unit", `${sanitized} ${type}`.trim());
+    };
+
+    const handleStockChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const sanitized = e.target.value.replace(/\D/g, "");
+        setData("stock", sanitized);
+    };
+
+    const preventNegativeNumberKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (["-", "+", "e", "E"].includes(e.key)) {
+            e.preventDefault();
+        }
     };
 
     const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -79,9 +90,12 @@ export default function ProductPricingStock({
                         </label>
                         <input aria-label="Input field" id="field_74"
                             type="number"
+                            min={0}
+                            inputMode="numeric"
                             placeholder="Jumlah stok tersedia"
                             value={data.stock}
-                            onChange={(e) => setData("stock", e.target.value)}
+                            onKeyDown={preventNegativeNumberKeys}
+                            onChange={handleStockChange}
                             className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange outline-none text-sm transition bg-white"
                             required={!hasVariants}
                         />
@@ -107,8 +121,10 @@ export default function ProductPricingStock({
                         <div className="flex w-full rounded-xl border border-gray-200 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-brand-orange/50 focus-within:border-brand-orange transition shadow-sm">
                             <input aria-label="Input field" id="field_95"
                                 type="number"
+                                min={0}
                                 placeholder="Misal: 1, 500"
                                 value={amount}
+                                onKeyDown={preventNegativeNumberKeys}
                                 onChange={handleAmountChange}
                                 className="w-full px-4 py-3 outline-none border-transparent focus:border-transparent focus:ring-0 text-sm font-medium text-gray-700"
                             />

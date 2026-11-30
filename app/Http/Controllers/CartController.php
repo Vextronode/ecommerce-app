@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cart;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -117,7 +118,25 @@ class CartController extends Controller
             'product_id' => 'required|exists:products,id',
             'quantity' => 'required|integer|min:1',
             'preparation_option' => 'nullable|string',
+            'idempotency_key' => 'nullable|string|max:100',
         ]);
+
+        $userId = auth()->id();
+        $idempotencyKey = $validated['idempotency_key'] ?? null;
+        $cacheKey = $idempotencyKey ? "cart:idempotency:{$userId}:{$idempotencyKey}" : null;
+
+        if ($cacheKey && ($cachedCartId = Cache::get($cacheKey))) {
+            $existingCart = Cart::where('id', $cachedCartId)
+                ->where('user_id', $userId)
+                ->first();
+            if ($existingCart) {
+                if ($request->boolean('checkout')) {
+                    return redirect()->route('checkout', ['items' => [$existingCart->id]]);
+                }
+
+                return redirect()->back();
+            }
+        }
 
         $cart = DB::transaction(function () use ($validated) {
             $product = Product::query()
@@ -181,6 +200,10 @@ class CartController extends Controller
                 ]
             );
         });
+
+        if ($cacheKey) {
+            Cache::put($cacheKey, $cart->id, now()->addSeconds(15));
+        }
 
         if ($request->boolean('checkout')) {
             return redirect()->route('checkout', ['items' => [$cart->id]]);

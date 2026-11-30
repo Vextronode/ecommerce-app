@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { ShoppingCart, Tag, Info } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { ShoppingCart, Tag, Info, Loader2 } from "lucide-react";
 import { router, usePage } from "@inertiajs/react";
 import toast from "react-hot-toast";
 import { PageProps } from "@/types";
@@ -34,6 +34,8 @@ export default function ProductActions({
     const [isNegotiationEnabled, setIsNegotiationEnabled] = useState<boolean>(
         platform_settings?.enable_negotiation ?? true
     );
+    const [submittingAction, setSubmittingAction] = useState<"buy_now" | "add_to_cart" | null>(null);
+    const isSubmittingRef = useRef(false);
 
     useEffect(() => {
         if (typeof platform_settings?.enable_negotiation !== "undefined") {
@@ -62,19 +64,36 @@ export default function ProductActions({
         };
     }, []);
 
-    const handleAddToCart = () => {
+    const submitCartAction = (action: "buy_now" | "add_to_cart") => {
+        if (isSubmittingRef.current) return;
+
         if (isOwnProduct) {
             return toast.error("Anda tidak dapat membeli produk dari toko Anda sendiri.");
         }
 
-        if (disabled)
+        if (disabled) {
             return toast.error("Silakan lengkapi pilihan varian dulu!");
+        }
+
+        const isBuyNow = action === "buy_now";
 
         if (!user) {
-            toast.error("Silakan login terlebih dahulu untuk menambah produk ke keranjang!");
+            toast.error(
+                isBuyNow
+                    ? "Silakan login terlebih dahulu untuk membeli produk!"
+                    : "Silakan login terlebih dahulu untuk menambah produk ke keranjang!"
+            );
             router.visit(route("login"));
             return;
         }
+
+        isSubmittingRef.current = true;
+        setSubmittingAction(action);
+
+        const idempotencyKey =
+            typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
         router.post(
             "/cart",
@@ -82,11 +101,15 @@ export default function ProductActions({
                 product_id: productId,
                 quantity: quantity,
                 preparation_option: prepOption,
+                idempotency_key: idempotencyKey,
+                ...(isBuyNow ? { checkout: true } : {}),
             },
             {
-                preserveScroll: true,
+                preserveScroll: !isBuyNow,
                 onSuccess: () => {
-                    toast.success("Produk berhasil ditambahkan ke keranjang!");
+                    if (!isBuyNow) {
+                        toast.success("Produk berhasil ditambahkan ke keranjang!");
+                    }
                 },
                 onError: (errors: any) => {
                     const errorMsg =
@@ -94,46 +117,16 @@ export default function ProductActions({
                         errors.quantity ||
                         errors.preparation_option ||
                         Object.values(errors)[0] ||
-                        "Gagal menambahkan produk ke keranjang.";
+                        (isBuyNow
+                            ? "Gagal melanjutkan ke pembelian."
+                            : "Gagal menambahkan produk ke keranjang.");
                     toast.error(String(errorMsg));
                 },
-            },
-        );
-    };
-
-    const handleBuyNow = () => {
-        if (isOwnProduct) {
-            return toast.error("Anda tidak dapat membeli produk dari toko Anda sendiri.");
-        }
-
-        if (disabled)
-            return toast.error("Silakan lengkapi pilihan varian dulu!");
-
-        if (!user) {
-            toast.error("Silakan login terlebih dahulu untuk membeli produk!");
-            router.visit(route("login"));
-            return;
-        }
-
-        router.post(
-            "/cart",
-            {
-                product_id: productId,
-                quantity: quantity,
-                preparation_option: prepOption,
-                checkout: true,
-            },
-            {
-                onError: (errors: any) => {
-                    const errorMsg =
-                        errors.product_id ||
-                        errors.quantity ||
-                        errors.preparation_option ||
-                        Object.values(errors)[0] ||
-                        "Gagal melanjutkan ke pembelian.";
-                    toast.error(String(errorMsg));
+                onFinish: () => {
+                    isSubmittingRef.current = false;
+                    setSubmittingAction(null);
                 },
-            },
+            }
         );
     };
 
@@ -193,19 +186,35 @@ export default function ProductActions({
             )}
             <button
                 type="button"
-                onClick={handleBuyNow}
-                disabled={disabled || isOwnProduct}
-                className="bg-brand-orange text-white py-3.5 rounded-xl font-bold text-sm hover:bg-brand-orange-hover transition shadow-md whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                onClick={() => submitCartAction("buy_now")}
+                disabled={disabled || isOwnProduct || submittingAction !== null}
+                className="bg-brand-orange text-white py-3.5 rounded-xl font-bold text-sm hover:bg-brand-orange-hover transition shadow-md whitespace-nowrap flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-                Beli Sekarang
+                {submittingAction === "buy_now" ? (
+                    <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Memproses...
+                    </>
+                ) : (
+                    "Beli Sekarang"
+                )}
             </button>
             <button
                 type="button"
-                onClick={handleAddToCart}
-                disabled={disabled || isOwnProduct}
+                onClick={() => submitCartAction("add_to_cart")}
+                disabled={disabled || isOwnProduct || submittingAction !== null}
                 className="bg-white text-brand-blue py-3.5 rounded-xl font-bold text-sm border-2 border-brand-blue hover:bg-brand-blue-tint/30 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-                <ShoppingCart className="w-4 h-4 text-brand-blue" /> + Keranjang
+                {submittingAction === "add_to_cart" ? (
+                    <>
+                        <Loader2 className="w-4 h-4 animate-spin text-brand-blue" />
+                        Menambahkan...
+                    </>
+                ) : (
+                    <>
+                        <ShoppingCart className="w-4 h-4 text-brand-blue" /> + Keranjang
+                    </>
+                )}
             </button>
             {store?.id && isNegotiationEnabled && (
                 <button

@@ -70,13 +70,20 @@ export default function SkuMatrix({ data, setData }: Props) {
                                 <td className="px-4 py-3">
                                     <input aria-label="Input field"
                                         type="number"
+                                        min={0}
+                                        inputMode="numeric"
                                         placeholder="Stok..."
                                         value={sku.stock}
+                                        onKeyDown={(e) => {
+                                            if (["-", "+", "e", "E"].includes(e.key)) {
+                                                e.preventDefault();
+                                            }
+                                        }}
                                         onChange={(e) =>
                                             updateSku(
                                                 index,
                                                 "stock",
-                                                e.target.value,
+                                                e.target.value.replace(/\D/g, ""),
                                             )
                                         }
                                         className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange outline-none text-sm"

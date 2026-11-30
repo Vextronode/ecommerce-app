@@ -484,4 +484,49 @@ class StagingBugRegressionTest extends TestCase
             'rating' => 5,
         ]);
     }
+
+    public function test_buy_now_with_duplicate_idempotency_key_does_not_double_quantity(): void
+    {
+        $merchant = User::factory()->create(['role' => 'pedagang']);
+        $buyer = User::factory()->create(['role' => 'user']);
+        $category = Category::create([
+            'name' => 'Makanan',
+            'slug' => 'makanan-'.Str::random(5),
+        ]);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Beli Langsung',
+            'slug' => 'toko-beli-langsung-'.Str::random(5),
+        ]);
+        $store->forceFill(['sid_status' => 'verified'])->save();
+
+        $product = Product::create([
+            'store_id' => $store->id,
+            'category_id' => $category->id,
+            'name' => 'Kerupuk Udang',
+            'slug' => 'kerupuk-udang-'.Str::random(5),
+            'price' => 20000,
+            'stock' => 25,
+            'is_active' => true,
+        ]);
+
+        $payload = [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'preparation_option' => '',
+            'checkout' => true,
+            'idempotency_key' => 'click-'.Str::uuid(),
+        ];
+
+        $first = $this->actingAs($buyer)->post('/cart', $payload);
+        $second = $this->actingAs($buyer)->post('/cart', $payload);
+
+        $first->assertRedirect();
+        $second->assertRedirect();
+        $this->assertDatabaseHas('carts', [
+            'user_id' => $buyer->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+        ]);
+    }
 }
