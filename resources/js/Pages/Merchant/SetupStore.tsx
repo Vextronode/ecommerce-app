@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Head } from "@inertiajs/react";
 import { Eye, EyeOff, Store, KeyRound, CheckCircle2, AlertCircle } from "lucide-react";
 import MerchantAuthLayout from "@/Layouts/MerchantAuthLayout";
-import parigiMerchantImg from "@/assets/images/parigi_merchant.png";
+import MerchantAuthHero from "@/Components/Merchant/Auth/MerchantAuthHero";
 import { useSetupStoreForm } from "@/Hooks/Merchant/useSetupStoreForm";
 
 interface Props {
@@ -21,62 +21,7 @@ export default function SetupStore({ initialStoreName = "" }: Props) {
             <Head title="Aktivasi Akun Mitra Pedagang - CibendaMart" />
 
             <div className="w-full h-full flex-1 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-                {/* Left Column: Warm Gradient Hero Panel (Identik dengan Login, hidden on mobile) */}
-                <div className="hidden lg:flex bg-linear-to-br from-brand-orange-warm via-brand-orange-tint to-white p-8 md:p-10 lg:p-12 xl:p-14 flex-col justify-between relative overflow-hidden">
-                    {/* Decorative ambient lights */}
-                    <div className="absolute -top-16 -left-16 w-56 h-56 bg-white/20 rounded-full blur-2xl pointer-events-none" />
-                    <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-orange-400/20 rounded-full blur-3xl pointer-events-none" />
-
-                    {/* Top Identity & Headlines */}
-                    <div className="relative z-10">
-                        {/* Brand Title & Badge */}
-                        <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <h2 className="text-2xl sm:text-3xl font-black text-brand-indigo-merchant tracking-tight">
-                                    Cibenda<span className="text-white drop-shadow-xs">Mart</span>
-                                </h2>
-                                <p className="text-xs font-semibold text-brand-indigo-merchant/80 mt-0.5">
-                                    Portal Mitra Pedagang
-                                </p>
-                            </div>
-                            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/45 backdrop-blur-md border border-white/60 text-xs font-bold text-brand-indigo-merchant shadow-2xs">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>Aktivasi Akun Mitra</span>
-                            </div>
-                        </div>
-
-                        {/* Hero Headline & Subtitle */}
-                        <div className="mt-8 sm:mt-11">
-                            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[2.5rem] font-extrabold text-white leading-tight drop-shadow-xs max-w-xl">
-                                Kelola Toko & Hasil Bumi Anda Dalam Satu Tempat
-                            </h1>
-                            <p className="text-xs sm:text-sm md:text-base text-white/95 font-medium mt-3.5 leading-relaxed max-w-xl">
-                                Pantau stok Hasil Tani, Kebun, & Laut harian, serta jangkau ribuan pelanggan CibendaMart dengan mudah.
-                            </p>
-                        </div>
-
-                        {/* Feature Highlights Pills */}
-                        <div className="mt-8 space-y-3.5 max-w-lg">
-                            <div className="px-5 py-3.5 rounded-2xl bg-white/35 backdrop-blur-md border border-white/50 text-white font-bold text-xs sm:text-sm shadow-xs transition hover:bg-white/45">
-                                Pantau Penjualan & Pesanan Realtime
-                            </div>
-                            <div className="px-5 py-3.5 rounded-2xl bg-white/35 backdrop-blur-md border border-white/50 text-white font-bold text-xs sm:text-sm shadow-xs transition hover:bg-white/45">
-                                Dipercaya 500+ Mitra Pedagang Lokal
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Bottom Right Image: Logo Parigi Merchant */}
-                    <div className="relative z-10 mt-6 flex justify-end items-end w-full">
-                        <div className="w-56 sm:w-64 md:w-80 lg:w-96 max-w-[75%] drop-shadow-2xl transition-transform hover:scale-105 duration-300">
-                            <img
-                                src={parigiMerchantImg}
-                                alt="Logo Mitra Pedagang Parigi CibendaMart"
-                                className="w-full h-auto object-contain"
-                            />
-                        </div>
-                    </div>
-                </div>
+                <MerchantAuthHero badgeText="Aktivasi Akun Mitra" />
 
                 {/* Right Column: Clean Setup Store Form */}
                 <div className="p-6 sm:p-8 md:p-10 lg:p-12 xl:p-14 flex flex-col justify-center bg-white overflow-y-auto">
