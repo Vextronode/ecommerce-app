@@ -43,13 +43,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinutes(5, 5)
                 ->by('checkout|'.($request->user()?->id ?: $request->ip()))
                 ->response(function (Request $request, array $headers) {
-                    if ($request->expectsJson()) {
+                    $message = 'Terlalu banyak permintaan checkout. Silakan tunggu 5 menit sebelum mencoba lagi.';
+                    if ($request->expectsJson() || $request->header('X-Inertia')) {
                         return response()->json([
-                            'message' => 'Terlalu banyak permintaan checkout. Silakan tunggu 5 menit sebelum mencoba lagi.',
+                            'message' => $message,
                         ], 429, $headers);
                     }
 
-                    return redirect()->back()->with('error', 'Terlalu banyak permintaan checkout. Silakan tunggu 5 menit sebelum mencoba lagi.');
+                    return response($message, 429, $headers);
                 });
         });
 

@@ -116,9 +116,12 @@ return Application::configure(basePath: dirname(__DIR__))
                         ? "Terlalu banyak permintaan. Mohon tunggu {$retryAfter} detik lagi sebelum mencoba kembali."
                         : 'Terlalu banyak permintaan dalam waktu singkat. Mohon tunggu beberapa detik.');
 
-                return redirect()->back()
-                    ->with('error', $throttleMsg)
-                    ->withErrors(['amount' => $throttleMsg, 'error' => $throttleMsg]);
+                if (! $request->isMethod('GET') && ! $request->isMethod('HEAD')) {
+                    return response()->json([
+                        'message' => $throttleMsg,
+                        'retry_after' => $retryAfter ? (int) $retryAfter : null,
+                    ], 429, $e->getHeaders());
+                }
             }
 
             if (in_array($status, [401, 403, 404, 405, 419, 429, 500, 503]) && ! $request->is('api/*') && ! $request->expectsJson()) {

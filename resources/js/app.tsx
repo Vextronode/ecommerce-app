@@ -18,9 +18,52 @@ if (typeof window !== 'undefined') {
 
     let lastVisitUrl: string | null = null;
     let lastVisitMethod = 'get';
+    const inFlightMutations = new Set<string>();
+
+    const getMutationKey = (visit: any): string | null => {
+        const method = String(visit?.method || 'get').toLowerCase();
+        if (!['post', 'put', 'patch', 'delete'].includes(method)) {
+            return null;
+        }
+        const rawUrl = visit?.url;
+        try {
+            const parsed =
+                typeof rawUrl === 'string'
+                    ? new URL(rawUrl, window.location.origin)
+                    : rawUrl instanceof URL
+                      ? rawUrl
+                      : rawUrl?.href
+                        ? new URL(rawUrl.href, window.location.origin)
+                        : null;
+            return parsed ? `${method}:${parsed.pathname}` : `${method}:unknown`;
+        } catch {
+            return `${method}:unknown`;
+        }
+    };
+
+    const releaseMutationLock = (visit: any) => {
+        const key = getMutationKey(visit);
+        if (key) {
+            inFlightMutations.delete(key);
+        }
+    };
+
+    router.on('before', (event: any) => {
+        const key = getMutationKey(event?.detail?.visit);
+        if (key && inFlightMutations.has(key)) {
+            event.preventDefault();
+            return false;
+        }
+        return true;
+    });
 
     router.on('start', (event: any) => {
         const visit = event?.detail?.visit;
+        const key = getMutationKey(visit);
+        if (key) {
+            inFlightMutations.add(key);
+        }
+
         lastVisitMethod = String(visit?.method || 'get').toLowerCase();
         const rawUrl = visit?.url;
         if (typeof rawUrl === 'string') {
@@ -32,12 +75,34 @@ if (typeof window !== 'undefined') {
         }
     });
 
-    // Prevent Inertia's blank iframe modal on non-Inertia HTML responses (e.g. mobile 419/proxy/502)
+    router.on('finish', (event: any) => {
+        releaseMutationLock(event?.detail?.visit);
+    });
+
+    router.on('cancel', (event: any) => {
+        releaseMutationLock(event?.detail?.visit);
+    });
+
+    router.on('exception', (event: any) => {
+        releaseMutationLock(event?.detail?.visit);
+    });
+
+    // Prevent Inertia's blank iframe modal on non-Inertia HTML/JSON responses
     router.on('invalid', (event: any) => {
         event.preventDefault();
+        releaseMutationLock(event?.detail?.visit);
 
         const response = event?.detail?.response;
         const status = response?.status;
+
+        if (status === 429) {
+            const msg =
+                response?.data?.message ||
+                'Terlalu banyak permintaan dalam waktu singkat. Mohon tunggu beberapa detik.';
+            toast.error(msg, { id: 'rate-limit-toast' });
+            return;
+        }
+
         const targetUrl =
             lastVisitMethod === 'get' && lastVisitUrl
                 ? lastVisitUrl
@@ -49,11 +114,7 @@ if (typeof window !== 'undefined') {
             const now = Date.now();
 
             if (now - lastAttempt < 5000) {
-                toast.error(
-                    status === 419
-                        ? 'Sesi berakhir. Silakan muat ulang halaman.'
-                        : 'Koneksi terganggu. Silakan coba lagi.'
-                );
+                toast.error('Koneksi terganggu. Silakan coba lagi.');
                 return;
             }
 

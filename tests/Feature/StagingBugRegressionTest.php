@@ -529,4 +529,41 @@ class StagingBugRegressionTest extends TestCase
             'quantity' => 1,
         ]);
     }
+
+    public function test_inertia_mutation_rate_limit_returns_http_429_instead_of_redirecting_to_200(): void
+    {
+        $merchant = User::factory()->create([
+            'role' => 'pedagang',
+            'is_password_changed' => true,
+        ]);
+        $store = Store::create([
+            'user_id' => $merchant->id,
+            'name' => 'Toko Throttle',
+            'slug' => 'toko-throttle-'.Str::random(5),
+        ]);
+        $store->forceFill(['sid_status' => 'verified'])->save();
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->actingAs($merchant)->post('/pedagang/withdrawals', [], $this->inertiaHeaders());
+        }
+
+        $response = $this->actingAs($merchant)->post('/pedagang/withdrawals', [], $this->inertiaHeaders());
+
+        $response->assertStatus(429);
+        $response->assertJsonStructure(['message']);
+    }
+
+    public function test_checkout_rate_limit_with_inertia_header_returns_http_429(): void
+    {
+        $buyer = User::factory()->create(['role' => 'user']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($buyer)->post('/checkout', [], $this->inertiaHeaders());
+        }
+
+        $response = $this->actingAs($buyer)->post('/checkout', [], $this->inertiaHeaders());
+
+        $response->assertStatus(429);
+        $response->assertJsonStructure(['message']);
+    }
 }
