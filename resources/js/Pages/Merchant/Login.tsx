@@ -27,13 +27,11 @@ export default function Login({ sidPortalUrl }: LoginProps) {
         <MerchantAuthLayout>
             <Head title="Masuk Akun Pedagang - CibendaMart" />
 
-            <div className="w-full h-full flex-1 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
+            <div className="w-full flex-1 grid grid-cols-1 lg:grid-cols-2">
                 <MerchantAuthHero badgeText="Portal Mitra Pedagang" />
 
-                {/* Right Column: Clean Login Form */}
-                <div className="p-6 sm:p-8 md:p-10 lg:p-12 xl:p-14 flex flex-col justify-center bg-white overflow-y-auto">
-                    <div className="max-w-md w-full mx-auto space-y-5 sm:space-y-6">
-                        {/* Mobile Brand Identity Header (Visible only on mobile < lg) */}
+                <div className="p-6 sm:p-8 lg:p-8 xl:p-11 flex flex-col justify-center bg-white">
+                    <div className="max-w-md w-full mx-auto space-y-4 xl:space-y-5">
                         <div className="lg:hidden flex items-center justify-between gap-3 pb-3 border-b border-gray-100">
                             <div>
                                 <h2 className="text-xl sm:text-2xl font-black text-brand-indigo-merchant tracking-tight">
@@ -49,9 +47,8 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                             </div>
                         </div>
 
-                        {/* Title & Subtitle */}
                         <div>
-                            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-brand-indigo-merchant tracking-tight">
+                            <h2 className="text-2xl sm:text-3xl xl:text-4xl font-black text-brand-indigo-merchant tracking-tight">
                                 Masuk Akun Pedagang
                             </h2>
                             <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1.5 leading-relaxed">
@@ -59,13 +56,11 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                             </p>
                         </div>
 
-                        {/* Form */}
-                        <form onSubmit={submit} className="space-y-4 sm:space-y-5" noValidate>
-                            {/* Field Email atau Username */}
+                        <form onSubmit={submit} className="space-y-3.5 xl:space-y-4" noValidate>
                             <div>
                                 <label
                                     htmlFor="field_email"
-                                    className="block text-xs font-bold text-gray-700 mb-2"
+                                    className="block text-xs font-bold text-gray-700 mb-1.5"
                                 >
                                     Email atau Username <span className="text-rose-500">*</span>
                                 </label>
@@ -76,7 +71,7 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                                     value={data.email}
                                     onChange={(e) => setData("email", e.target.value)}
                                     placeholder="Contoh: toko.berkah@cibendamart.com atau tokoujang"
-                                    className={`w-full px-4 py-3.5 bg-gray-50/80 border rounded-2xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition ${
+                                    className={`w-full px-4 py-3 xl:py-3.5 bg-gray-50/80 border rounded-2xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition ${
                                         errors.email
                                             ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 bg-rose-50/20"
                                             : "border-gray-200 focus:border-brand-indigo-merchant focus:ring-2 focus:ring-brand-indigo-merchant/15"
@@ -89,11 +84,10 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                                 )}
                             </div>
 
-                            {/* Field Kata Sandi */}
                             <div>
                                 <label
                                     htmlFor="field_password"
-                                    className="block text-xs font-bold text-gray-700 mb-2"
+                                    className="block text-xs font-bold text-gray-700 mb-1.5"
                                 >
                                     Kata Sandi <span className="text-rose-500">*</span>
                                 </label>
@@ -105,7 +99,7 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                                         value={data.password}
                                         onChange={(e) => setData("password", e.target.value)}
                                         placeholder="••••••••••••"
-                                        className={`w-full pl-4 pr-11 py-3.5 bg-gray-50/80 border rounded-2xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition ${
+                                        className={`w-full pl-4 pr-11 py-3 xl:py-3.5 bg-gray-50/80 border rounded-2xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition ${
                                             errors.password
                                                 ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 bg-rose-50/20"
                                                 : "border-gray-200 focus:border-brand-indigo-merchant focus:ring-2 focus:ring-brand-indigo-merchant/15"
@@ -132,8 +126,7 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                                 )}
                             </div>
 
-                            {/* Checkbox Ingat Saya */}
-                            <div className="flex items-center justify-between pt-1">
+                            <div className="flex items-center justify-between pt-0.5">
                                 <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-gray-600 font-medium">
                                     <input
                                         type="checkbox"
@@ -145,19 +138,17 @@ export default function Login({ sidPortalUrl }: LoginProps) {
                                 </label>
                             </div>
 
-                            {/* Submit Button */}
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full py-4 px-6 rounded-2xl bg-brand-indigo-merchant hover:bg-brand-indigo-merchant-hover text-white font-bold text-xs sm:text-sm shadow-xl shadow-brand-indigo-merchant/25 transition hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2 mt-2"
+                                className="w-full py-3.5 xl:py-4 px-6 rounded-2xl bg-brand-indigo-merchant hover:bg-brand-indigo-merchant-hover text-white font-bold text-xs sm:text-sm shadow-xl shadow-brand-indigo-merchant/25 transition hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                             >
                                 {processing ? "Memproses Autentikasi..." : "Masuk ke Dashboard"}
                             </button>
                         </form>
 
-                        {/* Notice Alur SID Desa */}
-                        <div className="pt-5 border-t border-gray-100">
-                            <div className="p-4 rounded-2xl bg-orange-50/70 border border-brand-orange/20 flex items-start gap-3 text-left">
+                        <div className="pt-4 border-t border-gray-100">
+                            <div className="p-3.5 rounded-2xl bg-orange-50/70 border border-brand-orange/20 flex items-start gap-3 text-left">
                                 <div className="w-7 h-7 rounded-xl bg-brand-orange/15 flex items-center justify-center text-brand-orange shrink-0 mt-0.5">
                                     <Store className="w-4 h-4" />
                                 </div>

@@ -20,12 +20,11 @@ export default function SetupStore({ initialStoreName = "" }: Props) {
         <MerchantAuthLayout>
             <Head title="Aktivasi Akun Mitra Pedagang - CibendaMart" />
 
-            <div className="w-full h-full flex-1 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
+            <div className="w-full flex-1 grid grid-cols-1 lg:grid-cols-2">
                 <MerchantAuthHero badgeText="Aktivasi Akun Mitra" />
 
-                {/* Right Column: Clean Setup Store Form */}
-                <div className="p-6 sm:p-8 md:p-10 lg:p-12 xl:p-14 flex flex-col justify-center bg-white overflow-y-auto">
-                    <div className="max-w-md w-full mx-auto space-y-5 sm:space-y-6">
+                <div className="p-6 sm:p-8 lg:p-8 xl:p-11 flex flex-col justify-center bg-white">
+                    <div className="max-w-md w-full mx-auto space-y-4 xl:space-y-5">
                         {/* Mobile Brand Identity Header (Visible only on mobile < lg) */}
                         <div className="lg:hidden flex items-center justify-between gap-3 pb-3 border-b border-gray-100">
                             <div>
