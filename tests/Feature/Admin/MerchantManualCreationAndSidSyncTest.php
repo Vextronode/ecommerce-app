@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Jobs\SyncSidSellerApplicationsJob;
+use App\Mail\MerchantAccountCreatedMail;
 use App\Models\PlatformSetting;
 use App\Models\SellerApplication;
 use App\Models\Store;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Services\Sid\SidApiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -153,5 +155,61 @@ class MerchantManualCreationAndSidSyncTest extends TestCase
 
         $job = new SyncSidSellerApplicationsJob;
         $job->handle($mockSidService);
+    }
+
+    public function test_merchant_creation_requires_phone_number(): void
+    {
+        $payload = [
+            'merchant_name' => 'Toko Tanpa WA',
+            'owner_name' => 'Budi Santoso',
+            'nik' => '3201010101900019',
+            'username' => 'tokotanpawa',
+            'email' => 'tanpawa@example.com',
+            'phone' => '',
+            'password' => 'Password123!',
+            'business_ref' => null,
+            'manual_creation_reason' => 'Mitra binaan desa',
+        ];
+
+        $response = $this->actingAs($this->admin)->post('/cibenda-portal/pedagang', $payload);
+
+        $response->assertSessionHasErrors(['phone']);
+        $this->assertDatabaseMissing('users', ['email' => 'tanpawa@example.com']);
+    }
+
+    public function test_merchant_creation_sends_onboarding_email_and_flashes_whatsapp_share_data(): void
+    {
+        Mail::fake();
+
+        $payload = [
+            'merchant_name' => 'Toko Onboarding Sukses',
+            'owner_name' => 'Siti Aminah',
+            'nik' => '3201010101900020',
+            'username' => 'tokoonboardingsukses',
+            'email' => 'siti.onboarding@example.com',
+            'phone' => '081298765432',
+            'password' => 'SandiAwal123!',
+            'business_ref' => null,
+            'manual_creation_reason' => 'Mitra UMKM binaan desa',
+        ];
+
+        $response = $this->actingAs($this->admin)->post('/cibenda-portal/pedagang', $payload);
+
+        $response->assertRedirect('/cibenda-portal/pedagang?tab=merchants');
+        $response->assertSessionHas('merchant_share', function (array $share) {
+            return $share['email'] === 'siti.onboarding@example.com'
+                && $share['email_sent'] === true
+                && str_starts_with($share['wa_url'], 'https://wa.me/6281298765432?text=')
+                && str_contains($share['wa_message'], 'SandiAwal123!')
+                && str_contains($share['wa_message'], '/pedagang/login')
+                && str_contains($share['wa_message'], '/pedagang/dashboard');
+        });
+
+        Mail::assertSent(MerchantAccountCreatedMail::class, function (MerchantAccountCreatedMail $mail) {
+            return $mail->hasTo('siti.onboarding@example.com')
+                && $mail->plainPassword === 'SandiAwal123!'
+                && str_contains($mail->loginUrl, '/pedagang/login')
+                && str_contains($mail->dashboardUrl, '/pedagang/dashboard');
+        });
     }
 }

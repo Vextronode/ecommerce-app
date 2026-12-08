@@ -280,7 +280,7 @@ export default function CreateMerchantForm({ application }: Props) {
                 <div>
                     <div className="flex items-center justify-between mb-2">
                         <label htmlFor="field_175" className="block text-xs font-semibold text-gray-700">
-                            Nomor Telepon / WhatsApp
+                            Nomor Telepon / WhatsApp <span className="text-rose-500">*</span>
                         </label>
                         <span className="text-[11px] text-gray-400">
                             Hanya angka (08xxx / +62xxx)
@@ -290,6 +290,7 @@ export default function CreateMerchantForm({ application }: Props) {
                         <input aria-label="Input field" id="field_175"
                             type="tel"
                             inputMode="numeric"
+                            required
                             value={data.phone}
                             onChange={(e) =>
                                 handlePhoneChange(e.target.value)
@@ -381,7 +382,7 @@ export default function CreateMerchantForm({ application }: Props) {
                     disabled={processing}
                     className="px-7 py-2.5 rounded-xl text-xs font-bold bg-brand-orange text-white hover:bg-brand-orange-dark transition cursor-pointer shadow-sm shadow-brand-orange/30 disabled:opacity-50 flex items-center gap-2"
                 >
-                    {processing ? "Menyimpan..." : "Simpan Data Pedagang"}
+                    {processing ? "Menyimpan & Mengirim..." : "Simpan & Kirim (Email + WA)"}
                 </button>
             </div>
         </form>

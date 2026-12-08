@@ -77,8 +77,10 @@ export function useCreateMerchantForm(initialApplication?: ApplicationInitialDat
             }
         }
 
-        if (touched.phone && data.phone.trim()) {
-            if (!PHONE_REGEX.test(data.phone.trim())) {
+        if (touched.phone) {
+            if (!data.phone.trim()) {
+                errs.phone = "Nomor telepon / WhatsApp wajib diisi.";
+            } else if (!PHONE_REGEX.test(data.phone.trim())) {
                 errs.phone =
                     "Gunakan format nomor telepon Indonesia (contoh: 081234567890 atau +6281234567890).";
             }
@@ -222,7 +224,12 @@ export function useCreateMerchantForm(initialApplication?: ApplicationInitialDat
             return;
         }
 
-        if (data.phone.trim() && !PHONE_REGEX.test(data.phone.trim())) {
+        if (!data.phone.trim()) {
+            toast.error("Nomor telepon / WhatsApp wajib diisi.");
+            return;
+        }
+
+        if (!PHONE_REGEX.test(data.phone.trim())) {
             toast.error("Format nomor telepon tidak sesuai.");
             return;
         }
@@ -238,8 +245,18 @@ export function useCreateMerchantForm(initialApplication?: ApplicationInitialDat
         }
 
         post(route("admin.merchants.store"), {
-            onSuccess: () => {
-                toast.success("Akun pedagang dan toko berhasil didaftarkan!");
+            onSuccess: (page) => {
+                const flash = (page?.props as any)?.flash;
+                toast.success(
+                    flash?.success || "Akun pedagang dan toko berhasil didaftarkan!"
+                );
+                if (flash?.merchant_share?.wa_url) {
+                    window.open(
+                        flash.merchant_share.wa_url,
+                        "_blank",
+                        "noopener,noreferrer"
+                    );
+                }
             },
             onError: (errs) => {
                 const firstErr = Object.values(errs)[0];

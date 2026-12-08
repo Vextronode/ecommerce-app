@@ -99,6 +99,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
                 'warning' => $request->session()->get('warning'),
+                'merchant_share' => $request->session()->get('merchant_share'),
             ],
             'merchant_store' => fn () => ($request->user() && $request->user()->role === 'pedagang')
                 ? ($request->user()->store ? [

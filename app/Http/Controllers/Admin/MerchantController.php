@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\Sid\SidApplicationCancelledException;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncSidSellerApplicationsJob;
+use App\Mail\MerchantAccountCreatedMail;
 use App\Models\Order;
 use App\Models\PlatformSetting;
 use App\Models\SellerApplication;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -254,7 +256,7 @@ class MerchantController extends Controller
             'nik' => ['required', 'string', 'size:16', 'regex:/^[0-9]{16}$/', 'unique:users,nik'],
             'username' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9_\-\.]+$/', 'min:3', 'max:50'],
             'email' => ['required', 'string', 'email:rfc', 'max:150', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'regex:/^(\+62|62|08)[0-9]{7,13}$/'],
+            'phone' => ['required', 'string', 'regex:/^(\+62|62|08)[0-9]{7,13}$/'],
             'password' => ['required', 'string', 'min:8', 'max:32'],
             'business_ref' => ['nullable', 'uuid', 'exists:seller_applications,business_ref'],
             'manual_creation_reason' => ['required_without:business_ref', 'nullable', 'string', 'min:5', 'max:500'],
@@ -274,6 +276,7 @@ class MerchantController extends Controller
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid (contoh: pedagang@domain.com).',
             'email.unique' => 'Alamat email ini sudah terdaftar di sistem.',
+            'phone.required' => 'Nomor telepon / WhatsApp wajib diisi.',
             'phone.regex' => 'Format nomor telepon tidak valid. Gunakan format Indonesia (contoh: 081234567890 atau +6281234567890).',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal terdiri dari 8 karakter.',
@@ -291,11 +294,11 @@ class MerchantController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($validated, $businessRef, $application, $sidService, $request) {
+            [$createdUser, $createdStore] = DB::transaction(function () use ($validated, $businessRef, $application, $sidService, $request) {
                 $user = new User([
                     'name' => strip_tags(trim($validated['owner_name'])),
                     'email' => $validated['email'],
-                    'phone' => $validated['phone'] ?? null,
+                    'phone' => $validated['phone'],
                     'nik' => $validated['nik'],
                     'password' => Hash::make($validated['password']),
                     'is_password_changed' => false,
@@ -339,6 +342,8 @@ class MerchantController extends Controller
                 } else {
                     Log::info("Admin #{$request->user()?->id} ({$request->user()?->name}) mendaftarkan pedagang manual tanpa SID untuk toko '{$store->name}'. Alasan: {$validated['manual_creation_reason']}");
                 }
+
+                return [$user, $store];
             });
         } catch (SidApplicationCancelledException $e) {
             if ($application) {
@@ -356,8 +361,71 @@ class MerchantController extends Controller
             return back()->withInput()->withErrors(['general' => 'Gagal membuat akun pedagang: '.$e->getMessage()]);
         }
 
+        $loginUrl = url('/pedagang/login');
+        $dashboardUrl = url('/pedagang/dashboard');
+        $emailSent = false;
+
+        try {
+            Mail::to($createdUser->email)->send(new MerchantAccountCreatedMail(
+                storeName: $createdStore->name,
+                ownerName: $createdUser->name,
+                email: $createdUser->email,
+                storeSlug: $createdStore->slug,
+                plainPassword: $validated['password'],
+                loginUrl: $loginUrl,
+                dashboardUrl: $dashboardUrl,
+            ));
+            $emailSent = true;
+        } catch (\Throwable $e) {
+            Log::warning("Gagal mengirim email aktivasi pedagang ke {$createdUser->email}: {$e->getMessage()}");
+        }
+
+        $waPhone = $this->formatWhatsappNumber($createdUser->phone);
+        $waMessage = implode("\n", [
+            "Halo {$createdUser->name},",
+            '',
+            "Akun Mitra Pedagang CibendaMart untuk toko \"{$createdStore->name}\" telah dibuat dan aktif.",
+            '',
+            'Detail Akses Login:',
+            "- Email: {$createdUser->email}",
+            "- Username Toko: {$createdStore->slug}",
+            "- Kata Sandi Awal: {$validated['password']}",
+            '',
+            "Link Login Pedagang: {$loginUrl}",
+            "Link Dashboard Toko: {$dashboardUrl}",
+            '',
+            'Silakan login dan segera ganti kata sandi awal Anda pada halaman aktivasi pertama.',
+        ]);
+        $waUrl = 'https://wa.me/'.$waPhone.'?text='.rawurlencode($waMessage);
+
+        $successMessage = $emailSent
+            ? 'Akun pedagang berhasil dibuat dan detail akses telah dikirim ke email pedagang.'
+            : 'Akun pedagang berhasil dibuat, namun email gagal dikirim. Silakan kirim detail akses melalui WhatsApp.';
+
         return redirect()->route('admin.merchants.index', ['tab' => 'merchants'])
-            ->with('success', 'Akun pedagang berhasil dibuat dan status telah disinkronkan ke SID.');
+            ->with('success', $successMessage)
+            ->with('merchant_share', [
+                'store_name' => $createdStore->name,
+                'owner_name' => $createdUser->name,
+                'email' => $createdUser->email,
+                'phone' => $createdUser->phone,
+                'wa_url' => $waUrl,
+                'wa_message' => $waMessage,
+                'email_sent' => $emailSent,
+            ]);
+    }
+
+    private function formatWhatsappNumber(string $phone): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $phone) ?? '';
+        if (str_starts_with($digits, '0')) {
+            return '62'.substr($digits, 1);
+        }
+        if (str_starts_with($digits, '8')) {
+            return '62'.$digits;
+        }
+
+        return $digits;
     }
 
     /**

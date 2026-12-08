@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import AdminMerchantStatCards from "@/Components/Admin/Merchants/AdminMerchantStatCards";
 import AdminMerchantTable, {
@@ -17,6 +17,10 @@ import {
     ChevronRight,
     Store,
     Clock,
+    Mail,
+    MessageCircle,
+    Copy,
+    X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -72,6 +76,33 @@ export default function AdminMerchantsIndex({
     filters,
     app_filters,
 }: Props) {
+    const { flash } = usePage().props as any;
+    const [merchantShare, setMerchantShare] = useState<{
+        store_name: string;
+        owner_name: string;
+        email: string;
+        phone: string;
+        wa_url: string;
+        wa_message: string;
+        email_sent: boolean;
+    } | null>(flash?.merchant_share ?? null);
+
+    useEffect(() => {
+        if (flash?.merchant_share) {
+            setMerchantShare(flash.merchant_share);
+        }
+    }, [flash?.merchant_share]);
+
+    const handleCopyShareMessage = async () => {
+        if (!merchantShare?.wa_message) return;
+        try {
+            await navigator.clipboard.writeText(merchantShare.wa_message);
+            toast.success("Pesan kredensial berhasil disalin.");
+        } catch {
+            toast.error("Gagal menyalin pesan ke clipboard.");
+        }
+    };
+
     const [activeTab, setActiveTab] = useState<"merchants" | "applications">(
         active_tab || "merchants"
     );
@@ -163,6 +194,53 @@ export default function AdminMerchantsIndex({
                         </Link>
                     </div>
                 </div>
+
+                {/* Onboarding Share Banner (Email + WhatsApp) */}
+                {merchantShare && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-950">
+                                <Mail className="w-4 h-4 text-emerald-700 shrink-0" />
+                                <span>
+                                    Akun toko "{merchantShare.store_name}" berhasil dibuat
+                                </span>
+                            </div>
+                            <p className="text-xs text-emerald-800 leading-relaxed">
+                                {merchantShare.email_sent
+                                    ? `Detail akses login & kata sandi awal telah dikirim ke email ${merchantShare.email}.`
+                                    : `Pengiriman email ke ${merchantShare.email} gagal. Silakan kirim detail akses melalui WhatsApp.`}{" "}
+                                Klik tombol di samping jika tab WhatsApp belum terbuka otomatis.
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <a
+                                href={merchantShare.wa_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+                            >
+                                <MessageCircle className="w-4 h-4" />
+                                <span>Buka WhatsApp ({merchantShare.phone})</span>
+                            </a>
+                            <button
+                                type="button"
+                                onClick={handleCopyShareMessage}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100/60 transition-colors cursor-pointer"
+                            >
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Salin Pesan</span>
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Tutup banner"
+                                onClick={() => setMerchantShare(null)}
+                                className="p-2 rounded-xl text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 {/* Stat Cards with Interactive Tab Switching */}
                 <AdminMerchantStatCards
